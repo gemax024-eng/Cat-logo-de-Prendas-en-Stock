@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventario y Reserva de Pedidos - Ropa</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen">
+
+    <!-- Navbar -->
+    <nav class="bg-indigo-600 text-white shadow-md p-4 sticky top-0 z-50">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-wide">👕 Boutique & Inventario Pro</h1>
+            <span class="bg-indigo-800 text-xs px-3 py-1.5 rounded-full font-medium">Panel de Ventas</span>
+        </div>
+    </nav>
+
+    <!-- Contenedor Principal -->
+    <main class="container mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Tabla de Inventario de Ropa (Izquierda) -->
+        <div class="lg:col-span-2 bg-white p-5 rounded-xl shadow-sm border border-gray-200">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-gray-700">📦 Catálogo de Prendas en Stock</h2>
+                <span class="text-xs text-gray-400">Haz clic en 🛒 para agregar al pedido</span>
+            </div>
+            
+            <div class="overflow-x-auto rounded-lg border border-gray-100">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-50 border-b border-gray-200">
+                        <tr>
+                            <th class="px-4 py-3">Producto / Marca</th>
+                            <th class="px-4 py-3">Precio</th>
+                            <th class="px-4 py-3 text-center">Disponibles</th>
+                            <th class="px-4 py-3 text-center text-gray-400">Vendidos/Dañados</th>
+                            <th class="px-4 py-3 text-center">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaProductos" class="divide-y divide-gray-100">
+                        <!-- Carga dinámica por JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Panel de Generación de Pedido / Reserva (Derecha) -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 h-fit sticky top-20">
+            <h2 class="text-lg font-bold text-gray-700 mb-4 flex items-center justify-between">
+                <span>🛒 Tu Pedido / Reserva</span>
+                <span id="badgeContador" class="bg-indigo-100 text-indigo-800 text-xs px-2.5 py-0.5 rounded-full">0 items</span>
+            </h2>
+            
+            <!-- Lista del Carrito -->
+            <div id="carritoContenedor" class="space-y-3 max-h-80 overflow-y-auto mb-4 pr-1">
+                <p class="text-gray-400 text-sm text-center py-6">No has seleccionado ninguna prenda todavía.</p>
+            </div>
+
+            <!-- Totales -->
+            <div class="border-t border-gray-100 pt-4 space-y-2">
+                <div class="flex justify-between text-sm text-gray-500">
+                    <span>Subtotal</span>
+                    <span id="txtSubtotal">$0.00</span>
+                </div>
+                <div class="flex justify-between text-base font-bold text-gray-900">
+                    <span>Total a Pagar</span>
+                    <span id="txtTotal">$0.00</span>
+                </div>
+            </div>
+
+            <!-- Botón de acción -->
+            <button onclick="procesarPedido()" id="btnProcesar" disabled class="w-full mt-5 bg-gray-300 text-gray-500 cursor-not-allowed font-semibold py-3 px-4 rounded-lg text-center transition shadow-sm">
+                Reservar / Hacer Pedido
+            </button>
+        </div>
+
+    </main>
+
+    <script>
+        // 1. Datos iniciales del Negocio de Ropa (20 registros)
+        let inventario = [
+            { id: 1, marca: "Nike", producto: "Casaca Cortaviento", caracteristicas: "Impermeable, capucha, negro, Talla M", precio: 75.00, stock: 15, vendidos: 40, danados: 1 },
+            { id: 2, marca: "Adidas", producto: "Pantalón Jogger", caracteristicas: "Algodón, franjas laterales, gris, Talla L", precio: 55.00, stock: 22, vendidos: 65, danados: 0 },
+            { id: 3, marca: "Levi's", producto: "Jean Slim Fit", caracteristicas: "Mezclilla elástica, azul clásico, Talla 32", precio: 69.90, stock: 18, vendidos: 80, danados: 2 },
+            { id: 4, marca: "Zara", producto: "Camisa Slim", caracteristicas: "Manga larga, cuello italiano, blanco, Talla S", precio: 45.00, stock: 12, vendidos: 35, danados: 1 },
+            { id: 5, marca: "H&M", producto: "Polo Básico", caracteristicas: "100% Algodón, cuello redondo, azul marino, Talla M", precio: 15.90, stock: 50, vendidos: 120, danados: 0 },
+            { id: 6, marca: "Puma", producto: "Sudadera con Capucha", caracteristicas: "Felpa suave, logo frontal, rojo, Talla XL", precio: 59.90, stock: 8, vendidos: 28, danados: 1 },
+            { id: 7, marca: "Calvin Klein", producto: "Polera Knit", caracteristicas: "Cuello alto, tejido premium, negro, Talla M", precio: 89.00, stock: 6, vendidos: 15, danados: 0 },
+            { id: 8, marca: "Tommy Hilfiger", producto: "Gorra Classic", caracteristicas: "Ajustable, logo bordado, azul oscuro, Talla Única", precio: 35.00, stock: 25, vendidos: 50, danados: 0 },
+            { id: 9, marca: "Under Armour", producto: "Short Deportivo", caracteristicas: "Tela transpirable, secado rápido, gris, Talla L", precio: 29.90, stock: 30, vendidos: 90, danados: 1 },
+            { id: 10, marca: "Mango", producto: "Vestido Midi", caracteristicas: "Estampado floral, lazo regulable, verde, Talla S", precio: 65.00, stock: 10, vendidos: 22, danados: 0 },
+            { id: 11, marca: "Columbia", producto: "Casaca Polar", caracteristicas: "Térmica, cierre completo, gris oscuro, Talla L", precio: 85.00, stock: 14, vendidos: 45, danados: 2 },
+            { id: 12, marca: "Uniqlo", producto: "Casaca Plumas", caracteristicas: "Ultra ligera, empacable, marrón, Talla M", precio: 99.90, stock: 7, vendidos: 38, danados: 0 },
+            { id: 13, marca: "Lacoste", producto: "Polo Shirt", caracteristicas: "Tejido piqué clásico, cocodrilo, verde, Talla 4", precio: 110.00, stock: 11, vendidos: 25, danados: 1 },
+            { id: 14, marca: "Diesel", producto: "Jean Straight", caracteristicas: "Corte recto, efecto lavado, azul oscuro, Talla 34", precio: 125.00, stock: 9, vendidos: 19, danados: 0 },
+            { id: 15, marca: "Forever 21", producto: "Top Cropped", caracteristicas: "Tejido acanalado, tirantes, lila, Talla S", precio: 12.50, stock: 40, vendidos: 110, danados: 3 },
+            { id: 16, marca: "Asics", producto: "Medias Deportivas", caracteristicas: "Pack x3, soporte de arco, blanco, Talla M", precio: 18.00, stock: 35, vendidos: 75, danados: 0 },
+            { id: 17, marca: "Reebok", producto: "Leggings Fitness", caracteristicas: "Alta compresión, pretina alta, negro, Talla S", precio: 42.00, stock: 16, vendidos: 54, danados: 1 },
+            { id: 18, marca: "Pull&Bear", producto: "Casaca Denim", caracteristicas: "Mezclilla rígida, botones, celeste, Talla XL", precio: 55.50, stock: 13, vendidos: 31, danados: 0 },
+            { id: 19, marca: "Guess", producto: "Polo Logotipado", caracteristicas: "Algodón stretch, pedrería, blanco, Talla M", precio: 49.00, stock: 20, vendidos: 42, danados: 2 },
+            { id: 20, marca: "Vans", producto: "Polera Crewneck", caracteristicas: "Cuello redondo, estilo skater, gris, Talla L", precio: 62.00, stock: 15, vendidos: 29, danados: 0 }
+        ];
+
+        // Estado del Carrito / Pedido Seleccionado
+        let pedido = [];
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', () => {
+            renderInventario();
+        });
+
+        // Pintar los registros en la tabla
+        function renderInventario() {
+            const tabla = document.getElementById('tablaProductos');
+            tabla.innerHTML = '';
+
+            inventario.forEach(prod => {
+                const sinStock = prod.stock === 0;
+                tabla.innerHTML += `
+                    <tr class="hover:bg-gray-50 transition border-b border-gray-100 ${sinStock ? 'bg-red-50 text-gray-400' : ''}">
+                        <td class="px-4 py-3.5">
+                            <div class="font-bold text-gray-900">${prod.marca} <span class="font-normal text-gray-600">- ${prod.producto}</span></div>
+                            <div class="text-xs text-gray-400 mt-0.5">${prod.caracteristicas}</div>
+                        </td>
+                        <td class="px-4 py-3.5 font-semibold text-indigo-600">$${prod.precio.toFixed(2)}</td>
+                        <td class="px-4 py-3.5 text-center">
+                            <span class="px-2 py-1 rounded text-xs font-bold ${prod.stock < 10 ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800'}">
+                                ${prod.stock} un.
+                            </span>
+                        </td>
+                        <td class="px-4 py-3.5 text-center text-xs text-gray-400">
+                            V: ${prod.vendidos} | D: <span class="${prod.danados > 0 ? 'text-red-400' : ''}">${prod.danados}</span>
+                        </td>
+                        <td class="px-4 py-3.5 text-center">
+                            <button onclick="agregarAlPedido(${prod.id})" ${sinStock ? 'disabled' : ''} 
+                                class="px-3 py-1.5 rounded-lg font-medium text-xs shadow-sm transition ${sinStock ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-indigo-100 hover:bg-indigo-600 text-indigo-700 hover:text-white'}">
+                                🛒
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Lógica de agregar producto seleccionado al panel de reserva
+        function agregarAlPedido(id) {
+            const prod = inventario.find(p => p.id === id);
+            
+            if (prod.stock > 0) {
+                prod.stock--; // Restamos del inventario local
+                
+                // Revisar si ya está en el pedido actual
+                const itemPedido = pedido.find(item => item.id === id);
+                if (itemPedido) {
+                    itemPedido.cantidad++;
+                } else {
+                    pedido.push({
+                        id: prod.id,
+                        marca: prod.marca,
+                        producto: prod.producto,
+                        precio: prod.precio,
+                        cantidad: 1
+                    });
+                }
+                actualizarInterfazPedido();
+                renderInventario();
+            }
+        }
+
+        // Remover unidades del pedido
+        function removerDelPedido(id) {
+            const idx = pedido.findIndex(item => item.id === id);
+            if (idx > -1) {
+                const prodInventario = inventario.find(p => p.id === id);
+                prodInventario.stock++; // Devolvemos el stock
+                
+                pedido[idx].cantidad--;
+                if (pedido[idx].cantidad === 0) {
+                    pedido.splice(idx, 1);
+                }
+                actualizarInterfazPedido();
+                renderInventario();
+            }
+        }
+
+        // Sincronizar el panel derecho, totales y botones
+        function actualizarInterfazPedido() {
+            const contenedor = document.getElementById('carritoContenedor');
+            const badge = document.getElementById('badgeContador');
+            const btn = document.getElementById('btnProcesar');
+            
+            if(pedido.length === 0) {
+                contenedor.innerHTML = `<p class="text-gray-400 text-sm text-center py-6">No has seleccionado ninguna prenda todavía.</p>`;
+                badge.textContent = `0 items`;
+                document.getElementById('txtSubtotal').textContent = "$0.00";
+                document.getElementById('txtTotal').textContent = "$0.00";
+                
+                btn.disabled = true;
+                btn.className = "w-full mt-5 bg-gray-300 text-gray-500 cursor-not-allowed font-semibold py-3 px-4 rounded-lg text-center";
+                return;
+            }
+
+            // Renderizar items activos
+            contenedor.innerHTML = '';
+            let totalAcumulado = 0;
+            let totalItems = 0;
+
+            pedido.forEach(item => {
+                let sub = item.precio * item.cantidad;
+                totalAcumulado += sub;
+                totalItems += item.cantidad;
+
+                contenedor.innerHTML += `
+                    <div class="flex justify-between items-center bg-gray-50 p-2.5 rounded-lg border border-gray-100">
+                        <div class="text-xs">
+                            <div class="font-bold text-gray-800">${item.marca}</div>
+                            <div class="text-gray-500 text-[11px]">${item.producto}</div>
+                            <div class="text-indigo-600 font-medium mt-0.5">$${item.precio.toFixed(2)} x ${item.cantidad}</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-gray-800 pr-1">$${sub.toFixed(2)}</span>
+                            <button onclick="removerDelPedido(${item.id})" class="bg-red-100 text-red-700 hover:bg-red-600 hover:text-white text-[10px] font-bold w-5 h-5 rounded flex items-center justify-center transition">
+                                -
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            badge.textContent = `${totalItems} prendas`;
+            document.getElementById('txtSubtotal').textContent = `$${totalAcumulado.toFixed(2)}`;
+            document.getElementById('txtTotal').textContent = `$${totalAcumulado.toFixed(2)}`;
+            
+            // Activar botón procesar
+            btn.disabled = false;
+            btn.className = "w-full mt-5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-lg text-center shadow transition cursor-pointer";
+        }
+
+        // Disparar formulario SweetAlert2 para culminar la orden
+        function procesarPedido() {
+            let total = document.getElementById('txtTotal').textContent;
+            
+            Swal.fire({
+                title: 'Completar Registro de Pedido',
+                html: `
+                    <p class="text-sm text-gray-500 mb-3">Monto total de Reserva: <b>${total}</b></p>
+                    <input id="clie-nombre" class="swal2-input m-0 w-full mb-3" placeholder="Nombre del Cliente">
+                    <input id="clie-fono" class="swal2-input m-0 w-full mb-3" placeholder="Teléfono de contacto">
+                    <select id="clie-tipo" class="swal2-input m-0 w-full">
+                        <option value="Separación / Reserva">Separación (Guardar en Almacén)</option>
+                        <option value="Pedido Inmediato">Pedido Inmediato (Venta)</option>
+                    </select>
+                `,
+                focusConfirm: false,
+                showCancelButton: true,
+                confirmButtonText: 'Confirmar Pedido',
+                cancelButtonText: 'Cancelar',
+                preConfirm: () => {
+                    const nombre = document.getElementById('clie-nombre').value.trim();
+                    const fono = document.getElementById('clie-fono').value.trim();
+                    const tipo = document.getElementById('clie-tipo').value;
+                    if(!nombre || !fono) {
+                        Swal.showValidationMessage('Por favor ingresa los datos del cliente');
+                        return false;
+                    }
+                    return { nombre, fono, tipo };
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: '¡Pedido Registrado!',
+                        text: `Se ha guardado el documento de tipo [${result.value.tipo}] para el cliente ${result.value.nombre}. El stock ha sido actualizado.`,
+                        icon: 'success'
+                    });
+                    
+                    // Limpiamos el pedido actual (el stock ya quedó descontado en el inventario real)
+                    pedido = [];
+                    actualizarInterfazPedido();
+                }
+            });
+        }
+    </script>
+</body>
+</html>
